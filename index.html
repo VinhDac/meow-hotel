@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Meow Hotel</title>
+<meta name="claude:search" content="Meow Hotel is an 18+ party game for couples. Two cartoon cats, Cotton and Smoky, take turns guessing cheeky English words by voice. Every turn opens one more letter and a hint picture while the prize in hearts shrinks. The winner of each room spins a round bed that picks a body part and an action, lips and hands only, for one minute with a countdown. Six powers, Double, Freeze and Peek for a question, Two minutes, My choice and Swap for the wheel, show up only when they can be played and help whoever is behind. The top floor counts double, and after 20 rooms a receipt names the winner. A short introduction explains it all. 200 questions, never the same night twice.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="An 18+ guessing game for two. Say the word, win the spin, win the minute.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Meow Hotel">
+<meta property="og:description" content="An 18+ guessing game for two. Guess the word. Win the minute.">
+<meta property="og:url" content="https://vinhdac.github.io/meow-hotel/">
+<meta property="og:image" content="https://vinhdac.github.io/meow-hotel/img/card.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="img/icon.png">
+<link rel="apple-touch-icon" href="img/icon-tile.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DynaPuff:wght@500;600;700&family=Mali:wght@600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app" data-screen="lobby" data-step="">
+
+  <!-- places, each fills the window -->
+  <div class="place dusk"><div class="scene">
+    <img class="fill" src="img/bg-dusk.webp" alt="">
+    <img class="cloud a" src="img/cloud.webp" alt=""><img class="cloud b" src="img/cloud.webp" alt=""><img class="cloud d" src="img/cloud.webp" alt="">
+  </div></div>
+  <div class="place wall" hidden><img class="fill" src="img/bg-wall.webp" alt=""><div class="ledge"></div></div>
+  <div class="place room" hidden><img class="fill" src="img/bg-room.webp" alt=""></div>
+  <div class="place blush" hidden><img class="fill" src="img/bg-dream.webp" alt=""></div>
+  <div class="place morning" hidden><div class="scene">
+    <img class="fill" src="img/bg-morning.webp" alt="">
+    <img class="cloud a" src="img/cloud.webp" alt=""><img class="cloud b" src="img/cloud.webp" alt=""><img class="cloud d" src="img/cloud.webp" alt="">
+  </div></div>
+
+  <main id="stage">
+
+    <section class="lobby" aria-label="Check-in">
+      <h1 class="logo"><img src="img/logo-meow.webp" alt="Meow"><img src="img/logo-hotel.webp" alt="Hotel"></h1>
+      <img class="badge" src="img/badge.webp" alt="18 and over">
+      <p class="ribbon">Guess the word. Win the minute.</p>
+      <img class="bags l" src="img/bags-left.webp" alt=""><img class="bags r" src="img/bags-right.webp" alt="">
+      <i class="aura"></i><i class="aura"></i><i class="aura"></i>
+      <div class="note rules"><b>House rules</b><span>Take turns. Every turn opens one more letter. <i>Right answer: hearts and the spin.</i> Lips and paws only. Say <em>pineapple</em> and everything stops.</span></div>
+      <div class="door"><button class="pill pink big" id="checkin"><img src="img/bell.webp" alt=""><span id="doorTxt">Check in</span></button><button class="pill cream small" id="fresh" hidden>New night</button></div>
+    </section>
+
+    <section class="guess" hidden aria-label="Guess the word">
+      <div class="window">
+        <div class="hole"><p id="clue"></p><div class="hints" id="hints"></div><img class="drape l" src="img/drape.webp" alt=""><img class="drape r" src="img/drape.webp" alt=""></div>
+        <img class="frame" src="img/window.webp" alt="">
+        <div class="plaque" id="roomNo">Room 101</div>
+        <div class="worth" id="worth" role="img" aria-label="Worth 5 hearts"></div>
+      </div>
+      <div class="word" id="word" aria-live="polite"></div>
+      <div class="flag" id="flag"><span class="pill"><span id="flagTxt"></span><b id="left" role="timer">30</b></span></div>
+      <p class="plus" id="plus" aria-hidden="true"></p>
+      <div class="ask" id="ask"></div>
+      <div class="won"><button class="pill pink" id="toBed">To the bed</button><button class="text" id="flip"></button></div>
+    </section>
+
+    <section class="bed" hidden aria-label="The bed spin">
+      <div class="cam" id="cam">
+        <div class="wheel" id="wheel">
+          <img class="ding" id="ding" src="img/ding-back.webp" alt="">
+          <img class="ring outer" id="outer" src="img/bed-outer.webp" alt="">
+          <img class="ring inner" id="inner" src="img/bed-inner-s.webp" alt="Inner ring: kiss, stroke, lick, squeeze, nibble, massage, blow on, tickle">
+          <div id="beam" aria-hidden="true"><svg viewBox="0 0 100 100"><path d="M63.956 7.429A44.8 44.8 0 1 1 36.044 7.429L42.524 27.194A24 24 0 1 0 57.476 27.194Z"/></svg><svg viewBox="0 0 100 100"><path d="M50 50L58.703 29.143A22.6 22.6 0 1 1 41.297 29.143Z"/></svg></div>
+          <img class="hub" id="hub" src="img/hub-sleep.webp" alt="">
+          <img class="wings" id="wings" src="img/ding-wings.webp" alt=""><img class="pointer" id="pointer" src="img/pointer.webp" alt="">
+        </div>
+      </div>
+      <div class="side">
+        <h2 id="bedTitle"></h2><p id="bedSub"></p>
+        <button class="pill pink big" id="spin">Spin the bed</button>
+      </div>
+      <div class="dim"></div>
+      <p class="shout" id="shout" aria-live="polite"></p>
+      <div class="verdict">
+        <div class="pics"><img id="vAct" src="img/act-kiss-c.webp" alt=""><img class="and" src="img/heart.webp" alt=""><img id="vPart" src="img/part-lips.webp" alt=""></div>
+        <div class="line"><p id="vLine"></p><span class="mins" id="vMins"></span></div>
+      </div>
+      <div class="powers" id="powers"></div>
+      <button class="pill pink wide" id="start">Start the minute</button>
+    </section>
+
+    <section class="minute" hidden aria-label="The minute">
+      <h2 id="mLine"></h2>
+      <div class="clock">
+        <svg viewBox="-110 -100 220 210" aria-hidden="true"><path class="base" d="M0 88C-150-12-108-92-46-88-20-86-4-68 0-52 4-68 20-86 46-88 108-92 150-12 0 88Z"/><path class="track" pathLength="100" d="M0 88C-150-12-108-92-46-88-20-86-4-68 0-52 4-68 20-86 46-88 108-92 150-12 0 88Z"/><path class="left" id="ringLeft" pathLength="100" d="M0-52C4-68 20-86 46-88 108-92 150-12 0 88-150-12-108-92-46-88-20-86-4-68 0-52"/></svg>
+        <b id="secs" role="timer">60</b>
+        <img class="mini a" id="mAct" src="img/act-kiss-c.webp" alt=""><img class="mini p" id="mPart" src="img/part-lips.webp" alt="">
+      </div>
+      <button class="pill mint wide" id="pine">Pineapple! Stop</button>
+      <button class="pill pink" id="next">Next room</button>
+    </section>
+
+    <section class="bill" hidden aria-label="Checkout">
+      <h2 id="billTitle"></h2><p id="billSub"></p>
+      <div class="receipt"><h3>Meow Hotel</h3><p>Thank you for your stay</p><ol id="lines"></ol><div class="sum" id="sum"></div></div>
+      <button class="pill pink big wide" id="again">Stay another night</button>
+    </section>
+
+    <!-- the couple walks from screen to screen -->
+    <button class="cat s" data-i="1" aria-label="Smoky"></button>
+    <button class="cat c" data-i="0" aria-label="Cotton"></button>
+
+    <div class="plate c" data-i="0"></div>
+    <div class="plate s" data-i="1"></div>
+
+    <div class="voice" id="voice">
+      <button id="mic" aria-pressed="false"><img src="img/mic-off.webp" alt=""><span class="sr">Microphone</span></button>
+      <div class="bubble"><p id="say" aria-live="polite"></p><p id="heard"></p></div>
+    </div>
+  </main>
+
+  <header class="bar">
+    <div class="keys" id="keys" role="img" aria-label="Rooms"></div><button class="pill butter tiny" id="help">How to play</button>
+    <p class="turn">Turn me upright, I am cuter that way.</p>
+    <div class="set"><claude-share hidden><button class="pill cream tiny" id="share">Share</button></claude-share><button class="pill cream tiny" id="motion" aria-pressed="false"></button><button class="pill cream tiny" id="sound" aria-pressed="true"></button></div>
+  </header>
+
+  <div class="chooser" id="chooser" role="dialog" aria-modal="true" aria-labelledby="chTitle" hidden><div class="sheet"><div class="heat" id="chHeat" hidden></div><h2 id="chTitle"></h2><p id="chSub" hidden></p><div class="grid" id="chGrid"></div><button class="pill cream" id="chClose" hidden>Never mind</button></div></div>
+  <div class="chooser" id="tour" role="dialog" aria-modal="true" aria-labelledby="tourTitle" hidden><div class="tourbox"><img class="peep l" id="tourC" src="img/c-head-happy.webp" alt=""><img class="peep r" id="tourS" src="img/s-head-look.webp" alt=""><p class="turn">Turn me upright, I am cuter that way.</p><b class="nametag l">She is Cotton</b><b class="nametag r">He is Smoky</b><div class="sheet tour">
+    <h2 id="tourTitle"></h2><p id="tourSub"></p>
+    <div class="three" id="tourThree"></div><small id="tourFoot"></small>
+    <div class="foot"><button class="text" id="tourSkip"></button><div class="dots" id="tourDots"></div><button class="pill pink" id="tourNext"></button><small id="tourEar" hidden></small></div>
+  </div></div></div>
+  <div class="flash" id="flash" hidden></div>
+  <div class="ride" id="ride" hidden><div class="hall"></div><div class="cart"><img src="img/cart-back.webp" alt=""><img class="rs t" src="img/s-tail.webp" alt=""><img class="rs" src="img/s-body-rest.webp" alt=""><img class="rs h" src="img/s-head-happy.webp" alt=""><img class="rc t" src="img/c-tail.webp" alt=""><img class="rc" src="img/c-body-cheer.webp" alt=""><img class="rc h" src="img/c-head-joy.webp" alt=""><img src="img/cart-front.webp" alt=""></div><p><span id="rideTxt"></span><small id="rideMore"></small></p></div>
+  <div class="wipe" id="wipe" hidden><img src="img/drape.webp" alt=""><img src="img/drape.webp" alt=""></div>
+  <div id="fx" aria-hidden="true"></div>
+</div>
+<script src="bank.js"></script>
+<script src="tour.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
