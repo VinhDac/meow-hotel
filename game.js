@@ -141,7 +141,7 @@ const called = i => CAT[i].name, plate = i => $$('.plate')[i];
 const PROMPT = {
   lobby: on => on ? `Say <q>${half ? 'back to room' : 'check in'}</q>` : ear.mute ? 'Tap the buttons, or tap the mic to talk.' : ear.own || SR ? `${half ? 'Come in' : 'Check in'}, then just talk.<br>The mic stays on.` : 'Tap the buttons to play.',
   before: () => 'Ready? Here comes the question.',
-  guess: on => on ? `Say the word${powers(S.who).length ? ', a power,' : ''} or <q>pass</q>` : `${called(S.who)}, say it out loud, then tap <q>I said it!</q>`,
+  guess: on => on ? `Say the word${powers(S.who).length ? ', a power,' : ''} or <q>pass</q>` : 'No mic? Tap the pillows and type the word.',
   won: () => S.note,
   ready: on => on ? 'Say <q>spin</q>' : 'Tap the bed, or tap the mic and say <q>spin</q>',
   spin: () => '', verdict: on => powers(0).length + powers(1).length ? on ? 'Say <q>start</q>, or a power first' : 'Play a power first, or just start.' : on ? 'Say <q>start</q>' : 'Paws warm? Then start.',
@@ -162,7 +162,7 @@ function paint() {
   cats.forEach((c, i) => {
     c.el.classList.toggle('win', S.winner === i); c.el.classList.toggle('lose', S.winner !== null && S.winner !== i);
     c.el.classList.toggle('off', live && S.who !== i); c.el.classList.toggle('ice', live && S.ice === i); c.el.classList.toggle('king', S.screen === 'bill' && S.score[i] >= S.score[1 - i]);
-    c.el.setAttribute('aria-label', called(i) + (live && S.who === i ? ' got it' : ''));
+    c.el.setAttribute('aria-label', called(i));
   });
   $('#keys').innerHTML = `<img src="${src('heart-gold')}" alt=""><b>${S.room < NIGHT ? `${S.room + 1} / ${NIGHT}` : 'Extra'}</b>`; $('#keys').setAttribute('aria-label', `Room ${S.room + 1} of ${NIGHT}`);
   paintPlates();
@@ -198,15 +198,25 @@ function paintGuess() {
     $('#clue').textContent = q.clue; $('#clue').style.setProperty('--size', q.clue.length < 38 ? 1.12 : q.clue.length < 52 ? 1 : .9);
   }
   const open = new Set(won ? S.order : S.order.slice(0, Math.max(0, S.open - kept))), tiles = $$('b', word);
-  tiles.forEach((b, i) => { if (open.has(i) && !b.classList.contains('on')) { b.textContent = text[i].toUpperCase(); b.classList.add('on'); } });
+  tiles.forEach((b, i) => { if (open.has(i) && !b.classList.contains('on')) { b.textContent = text[i].toUpperCase(); b.classList.add('on'); b.classList.remove('my'); } });
+  const at = [key, S.turn, S.step].join(); if (at !== spelt) { spelt = at; $('#type').value = ''; } spell();
   $$('.card', hints).forEach((c, i) => { if ((won || i < S.pics) && !c.classList.contains('on')) { c.replaceChildren(hintPic(q, i)); c.classList.add('on'); } });
-  word.setAttribute('aria-label', won ? q.answer : `${q.answer.split(' ').map(w => w.length).join(' and ')} letters: ${tiles.map(b => b.textContent || 'blank').join(' ')}`);
+  word.setAttribute('aria-label', won ? q.answer : `${q.answer.split(' ').map(w => w.length).join(' and ')} letters: ${tiles.map(b => b.classList.contains('on') ? b.textContent : 'blank').join(' ')}`);
   $('#roomNo').textContent = roomNo(S.room);
   const x = times(S.winner ?? S.who); $('#worth').innerHTML = [1, 2, 3, 4, 5].map(i => `<span class="${i > worth() ? 'off' : ''}"><i></i></span>`).join('') + (x > 1 ? `<em>×${x}</em>` : ''); $('#worth').classList.toggle('gold', S.bet); $('#worth').setAttribute('aria-label', `Worth ${worth()} hearts${x > 1 ? ', times ' + x : ''}`);
   $('#flag').classList.toggle('s', S.who === 1); $('#flagTxt').textContent = S.again ? `${called(S.who)} again!` : `${poss(called(S.who))} turn`;
   $('#plus').textContent = won && S.winner !== null ? '+' + S.gain : ''; $('#plus').classList.toggle('s', S.winner === 1);
-  $('#ask').innerHTML = live ? '<button class="pill pink" data-do="got">I said it!</button><button class="pill cream" data-do="pass">Pass</button>' : '';
+  $('#ask').innerHTML = live ? '<button class="pill cream" data-do="pass">Pass</button>' : '';
   $('#toBed').textContent = S.winner === null ? nextLabel() : 'To the bed'; $('#flip').hidden = S.winner === null; if (S.winner !== null) $('#flip').textContent = `Not right? Give it to ${called(lose())}`; underWord();
+}
+// Typing is there for when the mic cannot hear, and nothing on the screen says so: any letter key starts it, and so does a tap on the pillows.
+let spelt = ''; // the turn the typed letters belong to
+function spell(how = 0) { // they land on the pillows that are still closed: the whole word, or only the letters that are missing. 0: just draw them, 1: judge a full word, 2: judge what is there
+  if (S.step !== 'guess') return; const q = Q(), all = q.answer.replace(/ /g, ''), tiles = $$('#word b'), shut = [...tiles.keys()].filter(i => !tiles[i].classList.contains('on')), t = plain($('#type').value).replace(/[^a-z]/g, '');
+  const spots = t[0] === all[0] ? [...tiles.keys()] : shut, right = [all, shut.map(i => all[i]).join(''), ...q.goals.map(g => g.join(''))].includes(t), over = how && t && !right && (how > 1 || t.length >= spots.length);
+  shut.forEach(i => { const c = !over && t[spots.indexOf(i)] || ''; tiles[i].textContent = c.toUpperCase(); tiles[i].classList.toggle('my', !!c); });
+  if (how && right && !resting()) return award(S.who); if (!over) return;
+  $('#type').value = ''; sfx.down(); earText(`“${t}”? Not this time.`); if (!calm()) $('#word').animate([0, -9, 8, -6, 4, 0].map(x => ({ transform: `translateX(${x}px)` })), 380);
 }
 const HIDE = ['is hiding. It will not help.', 'has turned into a burrito.', 'is thinking about a new life abroad.', 'says it was a lucky guess.', 'is suddenly very ticklish.', 'would like to speak to a lawyer.', 'forgot how to breathe.'];
 function paintBed() {
@@ -524,8 +534,9 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition, ear = {
   old: [], fresh: true, len: 0, from: 0, n: 0, last: 0, open: 0, did: { at: 0 }, // the sentence that is being said, see take()
   get asking() { return this.want && !this.on && performance.now() - this.since < 15000; },
 };
-const SLEEPY = 'The mic dozed off. Any tap wakes it.', TAP = 'Tap the buttons instead.';
+const SLEEPY = 'The mic dozed off. Any tap wakes it.', TAP = 'Tap and type instead.';
 const WHY = { viewer_stopped: '', hidden: SLEEPY, time_limit: SLEEPY, dismissed: 'No mic yet. Tap it again when you are ready.', not_granted: 'The mic is off for this page. ' + TAP, unavailable: 'No mic in this window. ' + TAP, rate_limited: 'The mic is busy. Tap it again in a moment.' };
+function speakUp(more) { earText(more ? `Say it again, ${called(S.who)}!` : `Say it out loud, ${called(S.who)}!`); }
 function say(k) { const i = [0, 1].find(x => can(x, k)); if (i === undefined) earText(`No ${POWERS[k].name} right now.`); else use(i, k); }
 const SAY = { // what a microphone makes of the names on the sheets
   Lips: /\b(lips?|leaps)\b/, Neck: /\b(neck|nick)\b/, 'Adam’s apple': /\badam|\bapple/, Ears: /\b[hy]?ears?\b/, Chest: /\bche(st|ss)/, Tummy: /\bt[uo]mm?[yi]|\bbelly/, Abs: /\b(abs?|apps?)\b/, 'Lower back': /\blower|\bback\b/, Biceps: /\b(bi|by|buy) ?[cs]ep/, Hips: /\b(hips?|heaps)\b/, 'Belt line': /\bbelt/, Bum: /\b(bums?|bump|bomb|butt)\b/, 'Inner thigh': /\binner|\bthigh/, 'Blow on': /\bblow/,
@@ -550,8 +561,8 @@ const CALLS = { // at every step: what a button does, and the ways to say it. Th
     [() => say('peek'), ends('peeks?|peaks?|pique|peke'), just('pick|pic')],
     [() => say('freeze'), ends('(?:freezes?|frieze|frees)(?: (?:him|her|it|you|smok\\w+|cotton))?'), just('free|freet|freed|friz')],
     [() => say('double'), ends('doubles?(?: (?:it|this|that|up|the (?:hearts|points)))?'), just('dabo|dubble|dobble|dubbo|dabble|doubled')],
-    [() => award(S.who), just("(?:i |i'?ve )?(?:just |already )?said (?:it|that)|i (?:say|set|sad|sat) (?:it|eat|id)|i said (?:eat|id)")],
-    [() => earText(`Say it out loud, ${called(S.who)}!`), just("(?:i |we |i'?ve )?(?:got|get) (?:it|this|that)|i know(?: (?:it|this|that))?")], HOW, // only the word itself counts
+    [() => speakUp(true), just("(?:i |i'?ve )?(?:just |already )?said (?:it|that)|i (?:say|set|sad|sat) (?:it|eat|id)|i said (?:eat|id)")],
+    [() => speakUp(), just("(?:i |we |i'?ve )?(?:got|get) (?:it|this|that)|i know(?: (?:it|this|that))?")], HOW, // nothing opens the answer but the word itself
   ],
   won: [
     [t => { if ((/\b(?:him|sm\w+)\b/.test(t) ? 1 : 0) !== S.winner) flip(); }, asks('(?:(?:that |it )?(?:is )?not right )?give (?:it|that|this|the (?:hearts?|points?))(?: back)? to (?:him|her|sm\\w+|cott\\w+|cart\\w+)')],
@@ -648,7 +659,7 @@ function listen() { // must be called straight from a tap
     ear.tries = 0; const live = []; for (let i = 0; i < e.results.length; i++) { const p = e.results[i]; if (!p.isFinal) live.push(p); else if (i >= e.resultIndex) take(p[0].transcript, [...p].slice(1).map(a => a.transcript), true); }
     if (live.length) take(live.map(p => p[0].transcript).join(' '), live.length > 1 ? [] : [...live[0]].slice(1).map(a => a.transcript));
   };
-  r.onerror = e => { if (e.error === 'audio-capture') off('No microphone found. ' + TAP); else if (['not-allowed', 'service-not-allowed'].includes(e.error)) off('No mic yet. If you just allowed it, tap it once more. The buttons work too.'); else if (e.error === 'network') ear.tries++; };
+  r.onerror = e => { if (e.error === 'audio-capture') off('No microphone found. ' + TAP); else if (['not-allowed', 'service-not-allowed'].includes(e.error)) off('No mic yet. If you just allowed it, tap it once more. Tapping and typing work too.'); else if (e.error === 'network') ear.tries++; };
   r.onend = () => { ear.on = false; ear.since = 0; if (ear.want && ear.tries > 4) return off('The mic has no connection. ' + TAP); if (ear.want) setTimeout(() => { if (ear.want) try { r.start(); } catch { ear.want = false; micLook(); } }, 250); micLook(); };
   try { r.start(); } catch { return off('The mic would not start. ' + TAP); }
   micLook();
@@ -670,11 +681,15 @@ addEventListener('click', e => { if (!ear.on && !ear.want && !ear.mute && !e.tar
 on('#help', () => tour());
 on('#motion', () => { setMotion(calm() ? 'full' : 'calm', true); sfx.pop(); });
 on('#sound', () => { setSound(!snd.on, true); sfx.pop(); });
-pressed($('#ask'), d => d.do === 'got' ? award(S.who) : pass()); pressed($('#powers'), hold); $$('.plate').forEach(p => pressed(p, hold));
+pressed($('#ask'), () => pass()); pressed($('#powers'), hold); $$('.plate').forEach(p => pressed(p, hold));
 pressed($('#chGrid'), d => picked(+d.i)); pressed($('#tourDots'), d => turnTo(+d.p));
-addEventListener('keydown', e => { if (e.key === 'Escape') { if (page >= 0) endTour(); else unpick(); } });
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') { if (page >= 0) endTour(); else unpick(); }
+  if (S.step === 'guess' && !resting() && !e.ctrlKey && !e.metaKey && !e.altKey && /^[a-z]$/i.test(e.key)) $('#type').focus({ preventScroll: true }); // the letter itself then goes into the field
+});
+$('#type').addEventListener('input', () => spell(1)); $('#type').addEventListener('keydown', e => { if (e.key === 'Enter') spell(2); });
 cats.forEach((c, i) => tap(c.el, () => {
-  if (S.step === 'guess') { if (S.who === i) return award(i); hop(i, 8); sfx.mew(i); return earText(S.ice === i ? `${called(i)} is frozen.` : `Wait for your turn, ${called(i)}.`); }
+  if (S.step === 'guess') { hop(i, 8); sfx.mew(i); return S.who === i ? speakUp() : earText(S.ice === i ? `${called(i)} is frozen.` : `Wait for your turn, ${called(i)}.`); }
   sfx.mew(i); hop(i, 8); if (S.screen === 'lobby') { pose(i, any(['joy', 'love', 'tease', 'kiss', 'smug'])); burst(...mid(c.el), 6, 150); setTimeout(() => { if (S.screen === 'lobby') pose(i, i ? 'happy' : 'shut'); }, 1500); }
 }));
 
