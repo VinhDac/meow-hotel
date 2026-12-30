@@ -2,7 +2,7 @@
 // Meow Hotel: two cats take turns. Every turn opens one more letter, and the first right answer wins the hearts and the spin.
 // Each of them has six powers: three for a question, three for the wheel, and a power is only on the screen while it can be played.
 // Three right answers in a row are a streak: before the wheel is spun, its owner takes back two powers that have been used.
-// The questions are in bank.js (spoilers!), their photos in img/q, and credits.html says who made those. The introduction is in tour.js.
+// The questions are in questions.js, folded up so that nobody reads an answer by accident, their photos in img/q, and credits.html says who made those. The introduction is in tour.js.
 
 /* ---------- small helpers ---------- */
 function slug(s) { return s.toLowerCase().replace(/’/g, '').replace(/ /g, '-'); }
@@ -34,9 +34,9 @@ const TIME = { turn: 30, read: 3, photo: 5, late: .9, talk: 2.5, show: 1.9, minu
 const CAT = [{ name: 'Cotton', k: 'c' }, { name: 'Smoky', k: 's' }];
 const KINDS = ['see', 'true', 'flirt', 'dirty']; // every floor asks in its own way: two photos that add up to one word, a true story with a hole in it, a cat with a line, and a riddle that only sounds dirty
 const SEE = 'Say what you see.'; // the first floor starts with the photos alone, its clue comes one turn later
-function ask([word, clue, quip, hear = [], more], no) { // a line of the bank. word: a + shows where the two photos meet. more: a second photo for the end of a true story, or where a close-up starts
+function ask([word, clue, quip, hear = [], more], no) { // a line of the bank. word: a + shows where the two photos meet. more: 1 for a second photo that would give the answer away, so it only comes with it, or where a close-up starts
   const answer = word.replace('+', ''), floor = Math.floor(no / 50), kind = KINDS[floor], name = `${floor + 1}${String(no % 50).padStart(2, '0')}`;
-  return { answer, clue, quip, no, floor, kind, more, parts: word.split(/[+ ]/), pics: kind === 'see' || kind === 'true' && more ? [name + 'a', name + 'b'] : [name + 'a'], read: plain([kind === 'see' ? SEE : '', clue].flat().join(' ').replace('____', ' ')), goals: [answer, ...hear].map(g => plain(g).replace(/'/g, '').split(' ')) };
+  return { answer, clue, quip, no, floor, kind, more, parts: word.split(/[+ ]/), pics: kind === 'see' || more === 1 ? [name + 'a', name + 'b'] : [name + 'a'], read: plain([kind === 'see' ? SEE : '', clue].flat().join(' ').replace('____', ' ')), goals: [answer, ...hear].map(g => plain(g).replace(/'/g, '').split(' ')) };
 }
 const QUIZ = new Map(BANK.flat().map((line, no) => { const q = ask(line, no); return [q.answer, q]; }));
 
@@ -202,12 +202,12 @@ function squeeze(el) { // the largest letters that fit into the box
 }
 const refit = () => $$('#clue, .ln').forEach(squeeze); document.fonts?.addEventListener?.('loadingdone', refit);
 function paintGuess() {
-  const q = Q(), won = S.step === 'won', live = S.step === 'guess', word = $('#word'), hints = $('#hints'), key = S.room + S.q, text = q.answer.replace(/ /g, '');
+  const q = Q(), won = S.step === 'won', live = S.step === 'guess', word = $('#word'), hints = $('#hints'), key = S.room + '-' + q.no, text = q.answer.replace(/ /g, '');
   if (word.dataset.key !== key) { // a new question is built once, after that only what is new moves
     const parts = q.answer.split(' '); word.dataset.key = key; word.style.cssText = `--all:${text.length};--words:${parts.length};--long:${Math.max(...parts.map(w => w.length))}`;
     word.innerHTML = parts.map(w => `<span>${[...w].map((_, i) => `<b style="--n:${i}"></b>`).join('')}</span>`).join('');
     $('.hole').dataset.kind = q.kind; $('#clue').textContent = $('#clue').now = ''; hints.innerHTML = q.kind === 'dirty' ? q.clue.map(() => `<p class="ln"><img src="${src('heart')}" alt="A line, still closed"></p>`).join('') : q.kind === 'see' ? '<b class="add">+</b>' : '';
-    const frames = shoot(q).map((m, i) => { const f = document.createElement('div'); f.className = 'ph'; f.append(document.createElement('i')); if (q.kind === 'true' && i) return f; f.firstChild.append(m); hints.append(f); return f; }); if (q.kind === 'true' && q.more) frames[0].firstChild.append(shoot(q)[1]);
+    const frames = shoot(q).map((m, i) => { const f = document.createElement('div'); f.className = 'ph'; f.append(document.createElement('i')); if (q.more === 1 && i) return f; f.firstChild.append(m); hints.append(f); return f; }); if (q.more === 1) frames[0].firstChild.append(shoot(q)[1]);
     if (q.kind === 'dirty') { const [x, y, z] = q.more; frames[0].style.cssText = `--x:${x}%;--y:${y}%;--z1:${z};--z2:${(z ** .55).toFixed(2)};--z3:${(z ** .25).toFixed(2)}`; }
   }
   const far = won ? 3 : S.pics, lost = shoot(q).some(m => m.state === 'lost'); hints.dataset.far = far; // far: how many hints have followed the first one
@@ -227,9 +227,9 @@ function paintGuess() {
 }
 // Typing is there for when the mic cannot hear, and nothing on the screen says so: any letter key starts it, and so does a tap on the pillows.
 let spelt = ''; // the turn the typed letters belong to
-function spell(how = 0) { // they land on the pillows that are still closed: the whole word, or only the letters that are missing. 0: just draw them, 1: judge a full word, 2: judge what is there
+function spell(how = 0) { // they land on the pillows that are still closed: the whole word, or only the letters that are missing. 0: just draw them, 1: judge a full word, 2: judge what is there, 3: nothing more is typed, so a shorter right word counts too
   if (S.step !== 'guess') return; const q = Q(), all = q.answer.replace(/ /g, ''), tiles = $$('#word b'), shut = [...tiles.keys()].filter(i => !tiles[i].classList.contains('on')), t = plain($('#type').value).replace(/[^a-z]/g, '');
-  const spots = t[0] === all[0] ? [...tiles.keys()] : shut, right = [all, shut.map(i => all[i]).join(''), ...q.goals.map(g => g.join(''))].includes(t), over = how && t && !right && (how > 1 || t.length >= spots.length);
+  const spots = t[0] === all[0] ? [...tiles.keys()] : shut, full = t.length >= spots.length, right = [all, shut.map(i => all[i]).join('')].includes(t) || (how > 1 || full) && q.goals.some(g => g.join('') === t), over = [1, 2].includes(how) && t && !right && (how > 1 || full);
   shut.forEach(i => { const c = !over && t[spots.indexOf(i)] || ''; tiles[i].textContent = c.toUpperCase(); tiles[i].classList.toggle('my', !!c); });
   if (how && right && !resting()) return award(S.who); if (!over) return;
   $('#type').value = ''; sfx.down(); earText(`“${t}”? Not this time.`); if (!calm()) $('#word').animate([0, -9, 8, -6, 4, 0].map(x => ({ transform: `translateX(${x}px)` })), 380);
@@ -561,7 +561,7 @@ const SAY = { // what a microphone makes of the names on the sheets
   Freeze: /\bfr(ee|ie)[zs]/, Peek: /\bp(ee|ea|i|e)(k|que)/, 'Two minutes': /\bminutes?\b/, 'My choice': /\bchoice/, Swap: /\bswa[pbm]|\bswitch/,
 }, named = (t, p) => SAY[p.name] ? SAY[p.name].test(t) : t.includes(plain(p.name)), nearly = (t, p) => t.split(' ').some(w => alike(w, plain(p.name), true));
 // Whatever a button says can be said. It counts when a short silence follows and nothing but small words stand around it: “okay, next room please”, but not “they can hear us in the next room”.
-// Words that small talk hardly ever ends with may also close a longer sentence, unless it is a question, a no, or about the other one: “is it a sock? no idea, pass”, but not “you should pass”.
+// Words that small talk hardly ever ends with may also close a longer sentence, unless it is a question, a no, or about the other one: “is it a teapot? no idea, pass”, but not “you should pass”.
 const UM = "okay|ok|alright|all right|come on|well|so|and|then|now|just|um+|uh+m*|hm+|mm+|er|ah|oh|yes|yeah|no|please", LEAD = UM + "|come|i|i'?ll|i will|i'?d like|i want|i wanna|we|let me|let'?s|let us|can i|can we|to|go|use|play|take|give me|make it|it'?s", TAIL = 'please|now|then|okay|ok|already|baby|babe|honey';
 const NO = "don'?t|do not|didn'?t|not|never|can'?t|cannot|won'?t|what|who|why|when|where|how|did|does|should|could|would|might|maybe|if|or|says?", TALK = new RegExp(`\\b(?:${NO})\\b`), YOURS = new RegExp(`\\b(?:${NO}|you|your)\\b`);
 const DUNNO = /\b(?:don'?t|do not|didn'?t|can'?t|cannot) (?:know|think|guess|get|remember)\b|\bnot sure\b|\bwhat (?:it|this|that) is\b|\bwould like\b/g; // “I don’t know, pass” is not a no
@@ -609,17 +609,23 @@ function alike(word, goal, alone) { // one word, give or take a mumble
   const n = goal.length, b = bones(goal); if (near(word, goal, spare(n)) <= spare(n)) return true;
   return b.length > (alone ? 2 : 0) && b === bones(word) && (alone || word[0] === goal[0]) && near(word, goal, Math.floor(n * .4)) <= n * .4;
 }
-function hit(words, goal) {
-  const s = words.join(''), g = goal.join(''); if (s === g || s === g + 's' || s + 's' === g) return true;
-  if (s.includes('*')) return new RegExp(`^${s.replace(/\*+/g, m => `[a-z]{${Math.max(1, m.length - 1)},${m.length + 1}}`)}$`).test(g); // some microphones blush: s**
-  if (words.length === goal.length) return !LAZY.has(words.join(' ')) && goal.every((w, i) => alike(words[i], w, goal.length === 1)); // an ordinary word is not a mumbled answer
-  const most = g.length < 8 || LAZY.has(words.join(' ')) ? 0 : g.length < 12 ? 1 : 2; return most > 0 && near(s, g, most) <= most; // heard in two pieces, or two words as one
+// Who may open an answer: nobody but the word itself. The mic hears the whole evening, so a word that people use all the time (LAZY) has to be said like an answer, and so has a mumble:
+// with nothing but small words around it, and a short silence after it. “Is it a teapot?” is an answer, “where is my teapot?” is not.
+function hit(words, goal, how = 0) { // how: 0 the word itself, but no everyday word, 1 the word itself, 2 a mumble will do
+  const s = words.join(''), g = goal.join(''), usual = LAZY.has(words.join(' ')); if (s === g || s === g + 's' || s + 's' === g) return how > 0 || !usual && !LAZY.has(goal.join(' '));
+  if (how < 2 || usual) return false; // an everyday word is not a mumbled answer
+  if (words.length === goal.length) return goal.every((w, i) => alike(words[i], w, goal.length === 1));
+  const most = g.length < 8 ? 0 : g.length < 12 ? 1 : 2; return most > 0 && near(s, g, most) <= most; // heard in two pieces, or two words as one
 }
-function guessed(raw) { // do these words hold the answer?
-  const w = plain(raw).replace(/'/g, '').split(' ').filter(Boolean), goals = Q().goals;
-  return w.some((_, i) => goals.some(g => { for (let n = 1; n <= 5 && i + n <= w.length; n++) if (hit(w.slice(i, i + n), g)) return true; return false; }));
+const wordsOf = t => plain(t).replace(/'/g, '').split(' ').filter(Boolean), starts = (w, how) => [1, 2, 3, 4, 5].filter(n => n <= w.length && Q().goals.some(g => hit(w.slice(0, n), g, how))); // how many of these words, from the first one on, make the answer
+const guessed = t => wordsOf(t).some((_, i, w) => starts(w.slice(i), 0).length > 0); // is the answer somewhere in there?
+const SMALL = /^(?:the answer is|my answer is|(?:it |they )?(?:must|could|can|might) be|(?:could|can) it be|its|it is|is it|isnt it|thats|that is|is that|this is|is this|theyre|they are|are they|th[eo]se are|are th[eo]se|i think|i guess|i say|i know|i got it|what about|how about|um+|uh+m*|hm+|mm+|er|ah+|oh+|ooh+|okay|ok|alright|yes|yeah|yep|no+|nope|so|and|or|well|maybe|perhaps|probably|definitely|answer|please|again|an?|the|some)(?= |$)/;
+function meant(t, how) { // is it said like an answer?
+  const all = (w, got) => !w.length ? got : starts(w, how).some(n => all(w.slice(n), true)) || SMALL.test(w.join(' ')) && all(w.slice(SMALL.exec(w.join(' '))[0].split(' ').length), got);
+  return all(wordsOf(t), false);
 }
 const here = () => [S.step, S.screen, S.room, S.turn, page, !!picking, picking?.got?.length].join();
+const answers = () => award(S.who);
 function wish(t) { // what this sentence asks for, if it asks for anything
   if (page < 0 && picking) { // one of the pictures on the sheet, or two of them for a streak
     if (picking.leave && /\bnever ?mind\b|\bcancel\b/.test(t)) return () => unpick();
@@ -627,7 +633,7 @@ function wish(t) { // what this sentence asks for, if it asks for anything
     return TALK.test(t) || t.split(' ').length > 7 || !hits.length || hits.length > (got ? BACK : 1) ? null : () => hits.forEach(i => picked(i));
   }
   if (page < 0 && S.step === 'guess' && t.includes(' ') && Q().read.includes(t)) return null; // somebody is reading the clue out loud
-  return CALLS[page >= 0 ? 'guide' : S.step || S.screen]?.find(([, ...ways]) => ways.some(w => w.test(t)))?.[0] ?? null;
+  return CALLS[page >= 0 ? 'guide' : S.step || S.screen]?.find(([, ...ways]) => ways.some(w => w.test(t)))?.[0] ?? (page < 0 && S.step === 'guess' && meant(t, 2) ? answers : null);
 }
 const PINE = /\b(?:pine|fine|pin|pie|pain) ?app(?:le|el)/, GOON = /\b(?:don'?t|do not|never|can'?t|cannot|won'?t|not)(?: ever)? stop\b/g;
 let soon = null; // the button that will be pressed if nothing more is said
@@ -636,7 +642,7 @@ function hear(all, line) { // all: the words that have not done anything yet, li
   if (S.step === 'guess' && !resting() && guessed(all)) { award(S.who); return true; }
   const act = wish(line), at = here(), now = performance.now(), show = S.step !== 'guess' && CALLS[S.step || S.screen]; if (soon?.line === line && soon.at === at) return false;
   if (soon) { clearTimeout(soon.id); if (show && soon.act) earText(''); soon = null; } // the sentence goes on, so it was not a command
-  if (act && now < ear.open) return true; // it was said before the turn changed, or tapped as well
+  if (act && act !== answers && now < ear.open) return true; // it was said before the turn changed, or tapped as well
   if (act ? act === ear.did.act && now - ear.did.at < TIME.again * 1000 : !show || line.split(' ').length > 4) return false; // the same command, corrected a moment later, or talk that is nobody's business
   if (act && show) heard(line); // a command is shown at once, and four words or less that no button understands once they are over, so that they can be said better
   const press = () => { soon = null; if (at !== here()) return false; if (!act) { heard(line); return false; } ear.n = ear.len; ear.did = { act, at: performance.now() }; act(line); return true; }, left = TIME.quiet * 1000 - (now - ear.last);
@@ -655,7 +661,7 @@ function take(text, others = [], done = false) { // done: this piece will not ch
   const all = words.slice(ear.n).join(' '); if (!all) return;
   if (S.step === 'guess') heard(all);
   if (hear(all, words.slice(Math.max(ear.n, ear.from)).join(' '))) ear.n = ear.len;
-  else if (S.step === 'guess' && !resting()) { const alt = others.find(o => guessed([...old, ...plain(o).split(' ')].slice(ear.n).join(' '))); if (alt) { heard(plain(alt)); award(S.who); } }
+  else if (done && S.step === 'guess' && !resting()) { const alt = others.find(o => meant(o, 1)); if (alt) { heard(plain(alt)); award(S.who); } } // once it is over: what else it may have been
 }
 function off(text, mute = true) { ear.on = ear.want = false; ear.mute = mute; earText(text); micLook(); }
 function deaf(code) { // Claude's dictation has ended. “stopped” was the page itself, or it comes with a better reason
@@ -705,7 +711,7 @@ addEventListener('keydown', e => {
   if (e.key === 'Escape') { if (page >= 0) endTour(); else unpick(); }
   if (S.step === 'guess' && !resting() && !e.ctrlKey && !e.metaKey && !e.altKey && /^[a-z]$/i.test(e.key)) $('#type').focus({ preventScroll: true }); // the letter itself then goes into the field
 });
-$('#type').addEventListener('input', () => spell(1)); $('#type').addEventListener('keydown', e => { if (e.key === 'Enter') spell(2); });
+let typing = 0; $('#type').addEventListener('input', () => { spell(1); clearTimeout(typing); typing = setTimeout(() => spell(3), TIME.quiet * 1000); }); $('#type').addEventListener('keydown', e => { if (e.key === 'Enter') spell(2); });
 cats.forEach((c, i) => tap(c.el, () => {
   if (S.step === 'guess') { hop(i, 8); sfx.mew(i); return S.who === i ? speakUp() : earText(S.ice === i ? `${called(i)} is frozen.` : `Wait for your turn, ${called(i)}.`); }
   sfx.mew(i); hop(i, 8); if (S.screen === 'lobby') { pose(i, any(['joy', 'love', 'tease', 'kiss', 'smug'])); burst(...mid(c.el), 6, 150); setTimeout(() => { if (S.screen === 'lobby') pose(i, i ? 'happy' : 'shut'); }, 1500); }

@@ -16,16 +16,16 @@ A party game for adult couples: cartoon cats and cheeky words, no nudity and not
 
 ## Voice
 
-One tap opens the mic and it stays on: say the answer, “pass”, or the name of any button. Everything can be tapped too.
+One tap opens the mic and it stays on: say the answer, “pass”, or the name of any button. Everything can be tapped too. Only the right word opens an answer, and an everyday word has to be said like one: on its own or as “is it …?”, with a short silence after it. So you can chat while you think.
 
 Your browser turns speech into text, so talking needs Chrome, Edge or Safari, and the browser may send the sound to its maker for that. The game itself records nothing. The night you are playing and the questions you have had stay in your own browser.
 
 ## Run it yourself
 
-Plain HTML, CSS and JavaScript, with no build step: serve this folder and open it. `bank.js` holds every question and answer and `img/q` their photos, so do not look at them if you want to play.
+Plain HTML, CSS and JavaScript, with no build step: serve this folder and open it. The questions are in `questions.js`, folded up so that nobody reads an answer by accident. Their photos are in `img/q`: do not look at those if you want to play.
 
 ## Credits
 
-The photos were taken by people who let others use them, and they keep their own licences. The [credits page](https://vinhdac.github.io/meow-hotel/credits.html) names every one of them, and the sources of the true stories. It gives away answers, so look at it after you have played.
+The photos were taken by people who let others use them, and they keep their own licences. The [credits page](https://vinhdac.github.io/meow-hotel/credits.html) names every one of them. It leaves out the titles of the photos and the sources of the true stories, because those give answers away.
 
 The pictures on three power cards and the snowflake are [Fluent Emoji](https://github.com/microsoft/fluentui-emoji) by Microsoft, under the MIT license in `img/fluent-emoji-license.txt`. The fonts are DynaPuff and Mali, from Google Fonts. The hotel and its cats were drawn for this game.
