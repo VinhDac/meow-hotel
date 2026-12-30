@@ -2,7 +2,7 @@
 // Meow Hotel: two cats take turns. Every turn opens one more letter, and the first right answer wins the hearts and the spin.
 // Each of them has six powers: three for a question, three for the wheel, and a power is only on the screen while it can be played.
 // Three right answers in a row are a streak: before the wheel is spun, its owner takes back two powers that have been used.
-// The questions are in bank.js (spoilers!), their pictures are cut from the sheets img/hints-*.webp. The introduction is in tour.js.
+// The questions are in bank.js (spoilers!), their photos in img/q, and credits.html says who made those. The introduction is in tour.js.
 
 /* ---------- small helpers ---------- */
 function slug(s) { return s.toLowerCase().replace(/’/g, '').replace(/ /g, '-'); }
@@ -30,9 +30,15 @@ const POWERS = { // when: on your turn, or once the wheel has stopped, for the o
 const ALL = Object.keys(POWERS), ASK = ALL.filter(k => POWERS[k].when === 'turn'); // ASK is full again on every floor, the other three are there once a night
 const STREAK = 3, BACK = 2; // so many right answers in a row bring back so many used powers
 const NIGHT = 20, TOP = 15; // rooms count from 0; from TOP on, hearts count twice
-const TIME = { turn: 30, read: 3, late: .9, talk: 2.5, show: 1.9, minute: 60, quiet: .9, breath: 1, again: .8, over: .7 }; // seconds: a turn, reading time before the first one, patience for words still on their way, a power held up for both to see, the minute, and for the ears: the silence that makes a command, the one between two sentences, how long the same command is only a correction of itself, and how long after a turn a command still belongs to the last one
+const TIME = { turn: 30, read: 3, photo: 5, late: .9, talk: 2.5, show: 1.9, minute: 60, quiet: .9, breath: 1, again: .8, over: .7 }; // seconds: a turn, reading time before the first one, how long the curtain waits for a photo (the clock waits twice as long), patience for words still on their way, a power held up for both to see, the minute, and for the ears: the silence that makes a command, the one between two sentences, how long the same command is only a correction of itself, and how long after a turn a command still belongs to the last one
 const CAT = [{ name: 'Cotton', k: 'c' }, { name: 'Smoky', k: 's' }];
-const QUIZ = new Map(BANK.flat().map(([answer, clue, quip, pics, hear = []], no) => [answer, { answer, clue, quip, no, floor: Math.floor(no / 50), pics: pics.split('|'), goals: [answer, ...hear].map(g => plain(g).replace(/'/g, '').split(' ')) }]));
+const KINDS = ['see', 'true', 'flirt', 'dirty']; // every floor asks in its own way: two photos that add up to one word, a true story with a hole in it, a cat with a line, and a riddle that only sounds dirty
+const SEE = 'Say what you see.'; // the first floor starts with the photos alone, its clue comes one turn later
+function ask([word, clue, quip, hear = [], more], no) { // a line of the bank. word: a + shows where the two photos meet. more: a second photo for the end of a true story, or where a close-up starts
+  const answer = word.replace('+', ''), floor = Math.floor(no / 50), kind = KINDS[floor], name = `${floor + 1}${String(no % 50).padStart(2, '0')}`;
+  return { answer, clue, quip, no, floor, kind, more, parts: word.split(/[+ ]/), pics: kind === 'see' || kind === 'true' && more ? [name + 'a', name + 'b'] : [name + 'a'], read: plain([kind === 'see' ? SEE : '', clue].flat().join(' ').replace('____', ' ')), goals: [answer, ...hear].map(g => plain(g).replace(/'/g, '').split(' ')) };
+}
+const QUIZ = new Map(BANK.flat().map((line, no) => { const q = ask(line, no); return [q.answer, q]; }));
 
 /* ---------- the state of the night, all of it plain data ---------- */
 // own: the powers each cat still has, ice: the frozen cat, again: its turn has just been skipped, bet: Double is on in this turn, hot: right answers in a row, was: the same before this question
@@ -59,7 +65,7 @@ function fit() {
   app.dataset.fit = tall ? 'tall' : 'wide'; put('--k', k); put('--up', up.toFixed(1) + 'px'); put('--grow', 1 + Math.min(.1, up / 2400)); // --up: height to spare above the stage
 }
 const underWord = () => { const w = $('#word'); $('.guess').style.setProperty('--uy', w.offsetTop + w.offsetHeight); };
-addEventListener('resize', () => { fit(); underWord(); }); fit();
+addEventListener('resize', () => { fit(); underWord(); refit(); }); fit();
 
 /* ---------- sound, all made on the spot ---------- */
 const snd = { on: store.get('sound') !== 'off', ctx: null };
@@ -182,25 +188,35 @@ function paintPlates() { // whoever has the turn holds up the powers that can be
   });
 }
 function paintLobby() { half = left(); $('#doorTxt').textContent = half ? `Back to ${roomNo(half.room).toLowerCase()}` : 'Check in'; $('#fresh').hidden = !half; }
-let pics = { n: -1, img: null }; // the sheet in use: ten questions share one, two in a row, three pictures each (made by draw/hints.py)
-function hintSheet(q) { const n = Math.floor(q.no / 10); if (pics.n !== n) { pics = { n, img: new Image() }; pics.img.src = src('hints-' + String(n + 1).padStart(2, '0')); } return pics.img; }
-function hintPic(q, i) { // one picture, cut from its sheet; if the sheet cannot be loaded, its name in words
-  const c = document.createElement('canvas'), img = hintSheet(q), k = q.no % 10; c.width = c.height = 260; c.setAttribute('role', 'img'); c.setAttribute('aria-label', q.pics[i]);
-  const put = () => c.getContext('2d').drawImage(img, (k % 2 * 3 + i) * 272, Math.floor(k / 2) * 272, 260, 260, 0, 0, 260, 260), lost = () => { if (pics.img === img) pics.n = -1; const s = document.createElement('span'); s.textContent = q.pics[i]; c.replaceWith(s); };
-  if (img.complete) { if (img.naturalWidth) put(); else setTimeout(lost, 0); } else { img.addEventListener('load', put); img.addEventListener('error', lost); } return c;
+let shots = { q: '', list: [] }; // the photos of this question, on their way since it was dealt
+function photo(name) { // it is asked for twice more before it counts as lost
+  const m = new Image(); let tries = 0; m.born = performance.now(); m.alt = 'A photo'; m.decoding = 'sync'; m.draggable = false; m.state = '';
+  m.here = new Promise(done => { m.onload = () => { m.state = 'in'; done(); }; m.onerror = () => { if (++tries < 3) return setTimeout(() => { m.src = `img/q/${name}.webp?${tries}`; }, 600 * tries); m.state = 'lost'; m.alt = 'This photo got lost'; done(); if (S.screen === 'guess') paintGuess(); }; });
+  m.src = `img/q/${name}.webp`; return m;
 }
+function shoot(q) { if (shots.q !== q.answer) shots = { q: q.answer, list: q.pics.map(photo) }; return shots.list; }
+const late = () => shoot(Q()).some(m => !m.state && performance.now() - m.born < TIME.photo * 2000); // a photo is still missing, and there is hope
+const hole = (text, word) => text.replace(/(\S*)____(\S*)/, (_, a, b) => `<span>${a}<u${word ? '' : ' class="gap"'}>${word || '<i class="sr">blank</i>'}</u>${b}</span>`); // the missing word, which never breaks away from its full stop
+function squeeze(el) { // the largest letters that fit into the box
+  const box = el.firstElementChild; if (!box || !el.clientHeight) return; let n = 1; do el.style.setProperty('--size', n); while ((box.offsetHeight > el.clientHeight || box.scrollWidth > el.clientWidth) && (n -= .03) > .5);
+}
+const refit = () => $$('#clue, .ln').forEach(squeeze); document.fonts?.addEventListener?.('loadingdone', refit);
 function paintGuess() {
   const q = Q(), won = S.step === 'won', live = S.step === 'guess', word = $('#word'), hints = $('#hints'), key = S.room + S.q, text = q.answer.replace(/ /g, '');
   if (word.dataset.key !== key) { // a new question is built once, after that only what is new moves
     const parts = q.answer.split(' '); word.dataset.key = key; word.style.cssText = `--all:${text.length};--words:${parts.length};--long:${Math.max(...parts.map(w => w.length))}`;
     word.innerHTML = parts.map(w => `<span>${[...w].map((_, i) => `<b style="--n:${i}"></b>`).join('')}</span>`).join('');
-    hints.innerHTML = q.pics.map(() => `<div class="card"><img src="${src('heart')}" alt="A hint, still closed"></div>`).join('');
-    $('#clue').textContent = q.clue; $('#clue').style.setProperty('--size', q.clue.length < 38 ? 1.12 : q.clue.length < 52 ? 1 : .9);
+    $('.hole').dataset.kind = q.kind; $('#clue').textContent = $('#clue').now = ''; hints.innerHTML = q.kind === 'dirty' ? q.clue.map(() => `<p class="ln"><img src="${src('heart')}" alt="A line, still closed"></p>`).join('') : q.kind === 'see' ? '<b class="add">+</b>' : '';
+    const frames = shoot(q).map((m, i) => { const f = document.createElement('div'); f.className = 'ph'; f.append(document.createElement('i')); if (q.kind === 'true' && i) return f; f.firstChild.append(m); hints.append(f); return f; }); if (q.kind === 'true' && q.more) frames[0].firstChild.append(shoot(q)[1]);
+    if (q.kind === 'dirty') { const [x, y, z] = q.more; frames[0].style.cssText = `--x:${x}%;--y:${y}%;--z1:${z};--z2:${(z ** .55).toFixed(2)};--z3:${(z ** .25).toFixed(2)}`; }
   }
+  const far = won ? 3 : S.pics, lost = shoot(q).some(m => m.state === 'lost'); hints.dataset.far = far; // far: how many hints have followed the first one
+  $$('.ph', hints).forEach(f => f.classList.toggle('lost', $('img', f).state === 'lost'));
+  if (q.kind === 'dirty') $$('.ln', hints).forEach((l, i) => { if (far >= i && !l.classList.contains('on')) { l.innerHTML = `<span>${q.clue[i]}</span>`; l.classList.add('on'); squeeze(l); } });
+  else { const html = `<span>${q.kind === 'see' ? far || lost ? q.clue : SEE : hole(q.clue, won && q.answer)}</span>`, c = $('#clue'); if (c.now !== html) { const old = c.textContent; c.innerHTML = c.now = html; squeeze(c); if (old && !won) c.animate([{ opacity: 0 }, { opacity: 1 }], 400); } }
   const open = new Set(won ? S.order : S.order.slice(0, Math.max(0, S.open - kept))), tiles = $$('b', word);
   tiles.forEach((b, i) => { if (open.has(i) && !b.classList.contains('on')) { b.textContent = text[i].toUpperCase(); b.classList.add('on'); b.classList.remove('my'); } });
   const at = [key, S.turn, S.step].join(); if (at !== spelt) { spelt = at; $('#type').value = ''; } spell();
-  $$('.card', hints).forEach((c, i) => { if ((won || i < S.pics) && !c.classList.contains('on')) { c.replaceChildren(hintPic(q, i)); c.classList.add('on'); } });
   word.setAttribute('aria-label', won ? q.answer : `${q.answer.split(' ').map(w => w.length).join(' and ')} letters: ${tiles.map(b => b.classList.contains('on') ? b.textContent : 'blank').join(' ')}`);
   $('#roomNo').textContent = roomNo(S.room);
   const x = times(S.winner ?? S.who); $('#worth').innerHTML = [1, 2, 3, 4, 5].map(i => `<span class="${i > worth() ? 'off' : ''}"><i></i></span>`).join('') + (x > 1 ? `<em>×${x}</em>` : ''); $('#worth').classList.toggle('gold', S.bet); $('#worth').setAttribute('aria-label', `Worth ${worth()} hearts${x > 1 ? ', times ' + x : ''}`);
@@ -266,8 +282,8 @@ async function ride(text, turn, more = '') { // the bellhop's cart takes the cou
 
 /* ---------- questions that have been played ---------- */
 // The list lives on this device, and also in the artifact's own storage where the page is offered it: private to the person, the same on every device.
-const seen = { ids: (store.read('seen') || []).filter(id => typeof id === 'string'), doc: null, busy: false, again: false };
-function remember(id) { seen.ids = [...seen.ids.filter(x => x !== id), id]; store.set('seen', JSON.stringify(seen.ids)); keepSeen(); }
+const seen = { ids: (store.read('played') || []).filter(id => typeof id === 'string'), doc: null, busy: false, again: false };
+function remember(id) { seen.ids = [...seen.ids.filter(x => x !== id), id]; store.set('played', JSON.stringify(seen.ids)); keepSeen(); }
 async function keepSeen() { // one write at a time, and none before the stored list has been read
   if (!seen.doc) return; if (seen.busy) { seen.again = true; return; }
   seen.busy = true; seen.again = false; try { await seen.doc.set({ ids: seen.ids }); } catch { /* the list on this device still works */ }
@@ -277,32 +293,33 @@ async function recall() { // asked once, when somebody checks in
   if (seen.asked) return; seen.asked = true;
   try {
     const [db, user] = await Promise.all([window.claude?.use?.('db'), window.claude?.use?.('user')]), id = db && await user?.id?.(); if (!id) return;
-    const doc = db.doc(`data/users/${id}/seen`); let off = null;
+    const doc = db.doc(`data/users/${id}/played`); let off = null;
     off = doc.onSnapshot(snap => {
       if (snap.metadata.fromCache || seen.doc) return; seen.doc = doc; setTimeout(() => off?.(), 0);
       const stored = snap.exists ? snap.data().ids : [], old = Array.isArray(stored) ? stored.filter(x => typeof x === 'string') : [], extra = seen.ids.some(x => !old.includes(x));
-      seen.ids = [...old.filter(x => !seen.ids.includes(x)), ...seen.ids]; store.set('seen', JSON.stringify(seen.ids)); if (extra) keepSeen();
+      seen.ids = [...old.filter(x => !seen.ids.includes(x)), ...seen.ids]; store.set('played', JSON.stringify(seen.ids)); if (extra) keepSeen();
       if (S.step === 'before' && old.includes(S.q)) { deal(); paint(); } // the next question was played on another device
     }, () => {});
   } catch { /* no storage in this view */ }
 }
 function draw() { // a question nobody has seen; once a floor is used up, the ones played longest ago come back
-  const rest = f => BANK[f].map(q => q[0]).filter(id => !seen.ids.includes(id)), f = S.room < NIGHT ? floorOf(S.room) : [3, 2, 1, 0].sort((a, b) => rest(b).length - rest(a).length)[0], list = rest(f);
+  const all = f => [...QUIZ.values()].filter(q => q.floor === f).map(q => q.answer), rest = f => all(f).filter(id => !seen.ids.includes(id)), f = S.room < NIGHT ? floorOf(S.room) : [3, 2, 1, 0].sort((a, b) => rest(b).length - rest(a).length)[0], list = rest(f);
   if (list.length) return any(list);
-  return any(seen.ids.filter(id => QUIZ.get(id)?.floor === f && !S.log.some(l => l.answer === id)).slice(0, 10)) || any(BANK[f])[0];
+  return any(seen.ids.filter(id => QUIZ.get(id)?.floor === f && !S.log.some(l => l.answer === id)).slice(0, 10)) || any(all(f));
 }
-function deal() { // picks the question and the order in which its letters open: first letters of the words, then the rest
-  S.q = draw(); const starts = [], others = []; let n = 0; for (const w of S.q.split(' ')) { [...w].forEach((_, i) => (i ? others : starts).push(n + i)); n += w.length; }
-  S.order = [starts[0], ...shuffle(starts.slice(1)), ...shuffle(others)]; hintSheet(Q());
+function deal() { // picks the question and the order in which its letters open: first letters of the words, or of what the two photos show, then the rest
+  S.q = draw(); const q = Q(), starts = [], others = []; let n = 0; for (const w of q.parts) { [...w].forEach((_, i) => (i ? others : starts).push(n + i)); n += w.length; }
+  S.order = [starts[0], ...shuffle(starts.slice(1)), ...shuffle(others)]; shoot(q);
 }
 
 /* ---------- a round ---------- */
-const FLOORS = ['', 'Second floor: dirty minds only', 'Third floor: it is getting warm', 'Top floor: double hearts'];
-const sign = r => r === NIGHT ? 'A tie! One more, on the roof' : r === NIGHT - 1 ? 'Last room!' : r && r % 5 === 0 ? FLOORS[r / 5] : roomNo(r);
-const refill = r => !r || r % 5 ? '' : r === NIGHT ? 'Freeze and Peek are back' : 'Double, Freeze and Peek are back'; // on the roof nobody is behind
+const FLOORS = ['First floor: say what you see', 'Second floor: crazy but true', 'Third floor: cats that flirt', 'Top floor: dirty minds'];
+const sign = r => r === NIGHT ? 'A tie! One more, on the roof' : r === NIGHT - 1 ? 'Last room!' : r % 5 === 0 ? FLOORS[r / 5] : roomNo(r);
+const refill = r => !r || r % 5 ? '' : r === NIGHT ? 'Freeze and Peek are back' : (r === TOP ? 'Hearts count twice. ' : '') + 'Double, Freeze and Peek are back'; // on the roof nobody is behind
 const almost = () => { const i = S.hot.indexOf(STREAK - 1); return i < 0 ? '' : `${called(i)} is one away from ${STREAK} in a row!`; };
 let half = null; // a night that was left half way
-function left() { const s = store.read('game'); return s?.v === 3 && QUIZ.has(s.q) && ['guess', 'bed', 'minute'].includes(s.screen) ? s : null; }
+const good = s => s?.v === 3 && ['guess', 'bed', 'minute'].includes(s.screen); // a night that can be picked up. Its question may be gone since the bank was written anew, see restore()
+function left() { const s = store.read('game'); return good(s) ? s : null; }
 function enter() { // back into the night that was left, or a new one
   if (S.screen !== 'lobby' || busy) return; if (!half) return newNight();
   const s = half; sfx.ding(); recall(); ride(roomNo(s.room), () => restore(s)).then(reward);
@@ -314,7 +331,7 @@ function openRoom() {
   Object.assign(S, { who: S.first, turn: 0, open: 0, pics: 0, stuck: 0, ice: -1, again: false, bet: false, winner: null, minutes: 1, gain: 0, note: '', tale: [] }); deal();
   pose(0, 'calm'); pose(1, 'happy'); shown = [...S.score]; $('.window').classList.remove('open'); go('guess', 'before'); curtain();
 }
-async function curtain() { const room = S.room; while (busy) await wait(50); await wait(calm() ? 250 : 600); if (S.room === room) lift(); } // shut for a breath, then it opens by itself
+async function curtain() { const room = S.room; while (busy) await wait(50); await Promise.all([wait(calm() ? 250 : 600), Promise.race([Promise.all(shoot(Q()).map(m => m.here)), wait(TIME.photo * 1000)])]); if (S.room === room) lift(); } // shut for a breath and until the photos are there, then it opens by itself
 function lift() {
   if (S.step !== 'before' || busy || resting()) return;
   remember(S.q); S.turn = 1; S.open = 1; S.who = S.first; $('.window').classList.add('open'); sfx.slip(); go('guess', 'guess'); if (ear.on) earText('Listening.'); faces(); startTurn(TIME.read);
@@ -329,7 +346,7 @@ function stopTurn() { clearInterval(ticking); run = null; $('#flag').classList.r
 function beat() { // counts only time in which somebody could really answer
   if (S.step !== 'guess' || !run) return stopTurn();
   const now = performance.now(), dt = Math.min(.25, (now - run.at) / 1000); run.at = now;
-  if (document.hidden || ear.asking || resting()) return;
+  if (document.hidden || ear.asking || resting() || late()) return;
   if (run.hold > 0) { run.hold -= dt; return; }
   run.left -= dt; const n = Math.max(0, Math.ceil(run.left));
   if (n !== run.seen) { run.seen = n; $('#left').textContent = n; $('#flag').classList.toggle('hot', n > 0 && n <= 5); if (n > 0 && n <= 5) sfx.thump(); if (!n) { $('#flag').classList.add('out'); $('#flagTxt').textContent = 'Time!'; sfx.down(); } }
@@ -465,7 +482,7 @@ let toured = false, arriving = false; // toured: in this visit they have been th
 function tour(first = false) { if (busy || resting()) return; arriving = first; turnTo(0); sheets(); $('#tourNext').focus({ preventScroll: true }); }
 function turnTo(n) {
   if (n >= TOUR.length) return endTour(true); const { title, sub, faces, three, six, streak, foot = '' } = TOUR[page = n], end = n === TOUR.length - 1, lobby = S.screen === 'lobby';
-  moved = performance.now(); ear.n = ear.len; sfx.pop(); $('#tourTitle').textContent = title; $('#tourSub').innerHTML = sub.replace(/[^.]+\./g, m => `<span>${m.trim()}</span> `); $('#tourFoot').textContent = foot; $('#tourC').src = src('c-head-' + faces[0]); $('#tourS').src = src('s-head-' + faces[1]);
+  moved = performance.now(); ear.n = ear.len; sfx.pop(); $('#tourTitle').textContent = title; $('#tourSub').innerHTML = sub.replace(/[^.]+\./g, m => `<span>${m.trim()}</span> `); $('#tourFoot').innerHTML = foot; $('#tourC').src = src('c-head-' + faces[0]); $('#tourS').src = src('s-head-' + faces[1]);
   const card = ([pic, name, text]) => `<div>${pic}<div><b>${name}</b><span>${text.replace(/(\d) /g, '$1\u00a0')}</span></div></div>`; $('#tourThree').className = six ? 'six' : 'three'; $('#tourThree').scrollTop = 0;
   $('#tourThree').innerHTML = three ? three.map(card).join('') : six.map(([when, often, list]) => `<section><h3>${when} <small>${often}</small></h3><div>${list.map(card).join('')}</div></section>`).join('') + `<section class="streak"><div class="heat">${streak[0]}</div><p><b>${streak[1]}</b>${streak[2]}</p></section>`;
   $('#tourDots').innerHTML = TOUR.map((_, i) => `<button data-p="${i}" aria-label="Page ${i + 1}"${i === n ? ' aria-current="step"' : ''}><i></i></button>`).join('');
@@ -517,6 +534,7 @@ function checkOut() {
 }
 function restore(s) { // picks the night up at the same moment
   S = { ...fresh(), ...s }; shown = [...S.score]; half = null; toured = true; const W = S.winner, L = 1 - W, st = S.step;
+  if (S.screen === 'guess' && !QUIZ.has(S.q)) { if (st === 'won' && W !== null) { S.screen = 'bed'; S.step = 'ready'; S.note = ''; } else { if (st === 'won') S.log.pop(); return openRoom(); } } // the question is gone: the same room asks a new one
   if (st === 'spin') S.step = 'ready'; if (st === 'run') { S.screen = 'bed'; S.step = 'verdict'; S.log.pop(); }
   $('.window').classList.toggle('open', st === 'guess' || st === 'won'); pose(0, 'calm'); pose(1, 'happy');
   if (S.step === 'won' && W !== null) { pose(W, 'joy', 'cheer'); pose(L, 'shy', 'cheeks'); }
@@ -608,7 +626,7 @@ function wish(t) { // what this sentence asks for, if it asks for anything
     const { items, got } = picking, by = same => items.map((_, i) => i).filter(i => !got?.includes(items[i].n) && same(t, items[i])); let hits = by(named); if (!hits.length) hits = by(nearly).slice(0, 1);
     return TALK.test(t) || t.split(' ').length > 7 || !hits.length || hits.length > (got ? BACK : 1) ? null : () => hits.forEach(i => picked(i));
   }
-  if (page < 0 && S.step === 'guess' && t.includes(' ') && plain(Q().clue).includes(t)) return null; // somebody is reading the clue out loud
+  if (page < 0 && S.step === 'guess' && t.includes(' ') && Q().read.includes(t)) return null; // somebody is reading the clue out loud
   return CALLS[page >= 0 ? 'guide' : S.step || S.screen]?.find(([, ...ways]) => ways.some(w => w.test(t)))?.[0] ?? null;
 }
 const PINE = /\b(?:pine|fine|pin|pie|pain) ?app(?:le|el)/, GOON = /\b(?:don'?t|do not|never|can'?t|cannot|won'?t|not)(?: ever)? stop\b/g;
@@ -703,7 +721,7 @@ setTimeout(() => {
 function boot(saved) {
   const less = matchMedia('(prefers-reduced-motion: reduce)').matches, chosen = store.get('motion');
   setMotion(chosen || (less ? 'calm' : 'full')); setSound(snd.on); pose(0, 'shut'); pose(1, 'happy');
-  if (saved?.v === 3 && QUIZ.has(saved.q) && saved.screen !== 'lobby') { restore(saved); reward(); recall(); } else paint();
+  if (good(saved) || saved?.v === 3 && saved.screen === 'bill') { restore(saved); reward(); recall(); } else paint();
 }
 window.claude?.hot?.snapshot?.(() => S);
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data);

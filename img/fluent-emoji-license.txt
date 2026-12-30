@@ -1,4 +1,4 @@
-The hint pictures (img/hints-*.webp) and the pictures on five cards (img/tag-bed, tag-pocket, tag-peek, tag-shh, tag-poker)
+The pictures on three power cards (img/tag-double.webp, img/tag-freeze.webp, img/tag-peek.webp) and the snowflake (img/flake.webp)
 are made from Fluent Emoji, https://github.com/microsoft/fluentui-emoji, with an outline added.
 
 MIT License

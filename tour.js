@@ -7,9 +7,9 @@ const TOUR = (() => {
   const wheel = (kind, out, inn) => `<div class="wheel ${kind}">${pic(out, 'ring outer')}${pic(inn, 'ring inner')}${pic('hub-joy', 'hub')}</div>`;
   const heart = 'M0 88C-150-12-108-92-46-88-20-86-4-68 0-52 4-68 20-86 46-88 108-92 150-12 0 88Z';
   return [
-    { title: 'How to play', sub: 'Take turns to guess the hidden word.', faces: ['happy', 'look'], foot: 'Hint pictures: Fluent Emoji by Microsoft, MIT License.', three: [
+    { title: 'How to play', sub: 'Take turns to guess the hidden word.', faces: ['happy', 'look'], foot: 'Real photos by kind strangers: <a href="credits.html">see who</a>', three: [
       [vig('aloud', pic('c-head-look') + pic('mic-on') + '<b class="num">30</b>'), 'Say it out loud', '30 seconds a turn. The mic stays on, so just talk.'],
-      [vig('spell', `<div class="row">${tiles('B', '', '+A', '')}</div><div class="row"><i class="card on">${pic('flake')}</i><i class="card">${pic('heart')}</i><i class="card">${pic('heart')}</i></div>`), 'No idea? Say pass', 'One more letter opens, and the other one guesses.'],
+      [vig('spell', `<div class="row">${tiles('T', '', '+N', '')}</div><i class="shot">${pic('tent')}</i>`), 'No idea? Say pass', 'One more letter opens, and the other one guesses.'],
       [vig('crowned', pic('s-head-shy') + pic('c-head-joy') + pic('crown')), 'Most hearts wins', 'A right answer pays hearts. After 20 questions, the loser owes a wish.'],
     ] },
     { title: 'The wheel', sub: 'Every right answer is a spin.', faces: ['love', 'shock'], three: [
